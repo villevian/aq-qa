@@ -1,0 +1,603 @@
+<title>Переговорні</title>
+<style>
+  /* Layout: fixed app header + two-pane work area (list/search left on wide, detail right); modals over a backdrop. */
+  :root{
+    --bg:#eef1f5; --surface:#ffffff; --surface-2:#f6f8fb; --line:#dce2eb;
+    --fg:#1a2231; --muted:#5d6b80; --faint:#8a97a9;
+    --accent:#2f6df0; --accent-weak:#e7eefd; --accent-fg:#ffffff;
+    --ok:#11875a; --ok-weak:#e1f3ea; --warn:#b4690e; --warn-weak:#fbefdd;
+    --bad:#c1392b; --bad-weak:#fbe6e3; --grey-weak:#e8ecf2;
+    --shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.08);
+    --radius:12px; --radius-sm:8px;
+    --fdisp:"Space Grotesk",system-ui,sans-serif;
+    --fbody:"Inter",system-ui,-apple-system,sans-serif;
+    --fmono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0e141f; --surface:#161e2d; --surface-2:#1c2636; --line:#2a3647;
+    --fg:#e8edf5; --muted:#9aa8bd; --faint:#6b7a90;
+    --accent:#5b8dff; --accent-weak:#1b2944; --accent-fg:#0e141f;
+    --ok:#3fcf8f; --ok-weak:#133026; --warn:#e3a44a; --warn-weak:#33280f;
+    --bad:#f0776a; --bad-weak:#35191a; --grey-weak:#232e40;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 30px rgba(0,0,0,.45);
+    color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0e141f; --surface:#161e2d; --surface-2:#1c2636; --line:#2a3647;
+    --fg:#e8edf5; --muted:#9aa8bd; --faint:#6b7a90;
+    --accent:#5b8dff; --accent-weak:#1b2944; --accent-fg:#0e141f;
+    --ok:#3fcf8f; --ok-weak:#133026; --warn:#e3a44a; --warn-weak:#33280f;
+    --bad:#f0776a; --bad-weak:#35191a; --grey-weak:#232e40;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 30px rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--fbody);line-height:1.45;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--fdisp);margin:0;text-wrap:balance;font-weight:600;letter-spacing:-.01em}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:14px}
+  .mono{font-family:var(--fmono)}
+  .tnum{font-variant-numeric:tabular-nums}
+
+  /* header */
+  header.app{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+  .hwrap{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;margin-right:4px}
+  .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#8e6bff);display:grid;place-items:center;color:#fff;font-family:var(--fdisp);font-weight:700;font-size:15px}
+  .brand b{font-family:var(--fdisp);font-size:17px;letter-spacing:-.02em}
+  nav.tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:10px}
+  nav.tabs button{border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:7px;font-size:13.5px;font-weight:500}
+  nav.tabs button[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+  .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .whoami{font-size:12.5px;color:var(--muted)}
+  .whoami b{color:var(--fg);font-weight:600}
+  .iconbtn{border:1px solid var(--line);background:var(--surface);color:var(--fg);width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:15px}
+
+  main{max-width:1180px;margin:0 auto;padding-block:22px;padding-left:20px;padding-right:20px}
+  .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+  .pagehead p{margin:4px 0 0;color:var(--muted);font-size:13.5px;max-width:60ch}
+  .eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:600}
+
+  .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:9px 14px;border-radius:9px;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:7px;transition:.12s}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn.danger{color:var(--bad);border-color:var(--bad-weak)}
+  .btn.danger:hover{border-color:var(--bad)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+  .btn.ghost:hover{background:var(--surface-2);border-color:transparent}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.sm{padding:6px 10px;font-size:12.5px}
+
+  /* filters */
+  .filters{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .frow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+  .field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .field label{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.01em}
+  .field input,.field select,.field textarea{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 10px;color:var(--fg);width:100%}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+  .field.err input,.field.err select,.field.err textarea{border-color:var(--bad);background:var(--bad-weak)}
+  .emsg{font-size:11.5px;color:var(--bad);font-weight:500}
+  .filters .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .reslabel{margin-left:auto;align-self:center;font-size:12.5px;color:var(--muted)}
+
+  /* list */
+  .list{display:flex;flex-direction:column;gap:10px}
+  .bcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);transition:.12s;text-align:left;width:100%}
+  .bcard:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .bcard .when{width:112px;flex:none}
+  .bcard .when .d{font-size:12px;color:var(--muted)}
+  .bcard .when .t{font-family:var(--fdisp);font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .bcard .meat{flex:1;min-width:0}
+  .bcard .meat .ttl{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bcard .meat .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .bcard .selarrow{color:var(--faint);flex:none}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pill.ok{color:var(--ok);background:var(--ok-weak)}
+  .pill.cancel{color:var(--muted);background:var(--grey-weak)}
+  .pill.done{color:var(--warn);background:var(--warn-weak)}
+
+  .roomchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:2px;flex:none}
+
+  .pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;color:var(--muted);font-size:13px}
+  .empty{text-align:center;padding:46px 20px;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius)}
+  .empty .big{font-size:30px;margin-bottom:6px}
+
+  /* availability result cards */
+  .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .rcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+  .rcard .rname{font-family:var(--fdisp);font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+  .rcard .cap{font-size:12.5px;color:var(--muted)}
+  .rcard .cap b{color:var(--fg);font-weight:600}
+
+  /* modal */
+  .backdrop{position:fixed;inset:0;background:rgba(12,18,28,.5);backdrop-filter:blur(2px);z-index:50;display:grid;place-items:start center;padding:28px 16px;overflow:auto}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);width:100%;max-width:560px;margin-top:10px}
+  .modal.wide{max-width:680px}
+  .mhead{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+  .mhead h2{font-size:18px}
+  .mbody{padding:20px;display:flex;flex-direction:column;gap:14px}
+  .mfoot{padding:16px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .hint{font-size:11.5px;color:var(--faint)}
+  .banner{padding:10px 12px;border-radius:var(--radius-sm);font-size:12.5px;display:flex;gap:8px;align-items:flex-start}
+  .banner.bad{background:var(--bad-weak);color:var(--bad)}
+  .banner.info{background:var(--accent-weak);color:var(--accent)}
+  .banner.ok{background:var(--ok-weak);color:var(--ok)}
+
+  /* detail + audit */
+  .drow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .drow:last-child{border-bottom:0}
+  .drow .k{color:var(--muted)}
+  .drow .v{font-weight:500;text-align:right}
+  .audit{display:flex;flex-direction:column;gap:0}
+  .aev{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .aev:last-child{border-bottom:0}
+  .aev .mark{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+  .aev .mark.c{background:var(--accent)} .aev .mark.u{background:var(--warn)} .aev .mark.x{background:var(--bad)}
+  .aev .atext{flex:1;min-width:0}
+  .aev .atop{font-weight:600;font-size:13.5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .aev .ameta{font-size:11.5px;color:var(--faint);margin-top:1px}
+  .aev .diff{font-size:12.5px;color:var(--muted);margin-top:6px;display:flex;flex-direction:column;gap:3px}
+  .aev .diff s{color:var(--faint)}
+  .aev .diff b{color:var(--fg);font-weight:600}
+
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:500;z-index:80;box-shadow:var(--shadow);display:flex;gap:8px;align-items:center}
+
+  @media (max-width:560px){
+    .grid2,.grid3{grid-template-columns:1fr}
+    .bcard .when{width:92px}
+    .hwrap{padding:10px 14px}
+    main{padding-left:14px;padding-right:14px}
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<header class="app">
+  <div class="hwrap">
+    <div class="brand"><div class="logo">П</div><b>Переговорні</b></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-view="list">Мої бронювання</button>
+      <button role="tab" aria-selected="false" data-view="search">Пошук кімнат</button>
+    </nav>
+    <div class="hright">
+      <span class="whoami">Офіс <b>Europe/Warsaw</b> · <b id="nowLbl"></b></span>
+      <button class="iconbtn" id="themeBtn" title="Тема">◐</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- LIST VIEW -->
+  <section id="view-list">
+    <div class="pagehead">
+      <div>
+        <div class="eyebrow">Ваші зустрічі</div>
+        <h1>Мої бронювання</h1>
+        <p>Усі ваші броні, включно зі скасованими. Видно лише ваші записи.</p>
+      </div>
+      <button class="btn primary" id="newBtn">＋ Нове бронювання</button>
+    </div>
+
+    <div class="filters">
+      <div class="frow">
+        <div class="field"><label>Дата від</label><input type="date" id="fFrom"></div>
+        <div class="field"><label>Дата до</label><input type="date" id="fTo"></div>
+        <div class="field"><label>Кімната</label><select id="fRoom"></select></div>
+        <div class="field"><label>Статус</label><select id="fStatus">
+          <option value="">Усі</option><option value="Confirmed">Підтверджені</option><option value="Cancelled">Скасовані</option>
+        </select></div>
+        <div class="field"><label>Пошук за назвою</label><input type="text" id="fQ" placeholder="напр. планування" maxlength="100"></div>
+        <div class="field"><label>Сортування</label><select id="fSort">
+          <option value="startAt-asc">За часом ↑</option><option value="startAt-desc">За часом ↓</option>
+          <option value="createdAt-desc">Спершу нові</option>
+        </select></div>
+      </div>
+      <div class="actions">
+        <button class="btn sm" id="resetBtn">Скинути фільтри</button>
+        <span class="reslabel" id="resLbl"></span>
+      </div>
+    </div>
+
+    <div class="list" id="listBox"></div>
+    <div class="pager" id="pager" hidden>
+      <button class="btn sm" id="prevPg">← Назад</button>
+      <span id="pgLbl"></span>
+      <button class="btn sm" id="nextPg">Далі →</button>
+    </div>
+  </section>
+
+  <!-- SEARCH VIEW -->
+  <section id="view-search" hidden>
+    <div class="pagehead">
+      <div>
+        <div class="eyebrow">Доступність</div>
+        <h1>Пошук вільних кімнат</h1>
+        <p>Вкажіть час і кількість людей — побачите кімнати, вільні на цей інтервал.</p>
+      </div>
+    </div>
+    <div class="filters">
+      <div class="frow">
+        <div class="field"><label>Дата</label><input type="date" id="aDate"></div>
+        <div class="field"><label>Початок</label><input type="time" id="aStart" step="900" value="10:00"></div>
+        <div class="field"><label>Кінець</label><input type="time" id="aEnd" step="900" value="11:00"></div>
+        <div class="field"><label>Учасників</label><input type="number" id="aCount" min="1" value="4"></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary sm" id="aSearch">Знайти кімнати</button>
+        <span class="hint">Робочі години 09:00–18:00, Пн–Пт · тривалість 30–240 хв · крок 15 хв</span>
+      </div>
+    </div>
+    <div id="aResult"></div>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dayjs/1.11.10/dayjs.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var uid=function(){return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)})};
+
+  // ---- domain config (from tickets) ----
+  var ME={id:'me-0001',name:'Ви'};
+  var OTHER={id:'ow-0002',name:'О. Коваль'};
+  var LIMIT=3, MINLEAD=30, HORIZON=30, DUR_MIN=30, DUR_MAX=240, STEP=15;
+  var NOW={date:'2030-11-05', time:'08:30'}; // office "now"
+  var DOW=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'];
+  var MON=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
+
+  var ROOMS=[
+    {id:'r-ruby',   name:'Рубін',   capacity:4,  isActive:true,  color:'#e0564a'},
+    {id:'r-emer',   name:'Смарагд', capacity:8,  isActive:true,  color:'#2fae73'},
+    {id:'r-saph',   name:'Сапфір',  capacity:12, isActive:true,  color:'#3f78e0'},
+    {id:'r-amber',  name:'Бурштин', capacity:2,  isActive:true,  color:'#d99a2b'},
+    {id:'r-onyx',   name:'Онікс',   capacity:6,  isActive:false, color:'#6b7280'}
+  ];
+  var roomById=function(id){for(var i=0;i<ROOMS.length;i++)if(ROOMS[i].id===id)return ROOMS[i];return null};
+
+  // ---- seed bookings ----
+  function snap(b){return {roomId:b.roomId,title:b.title,description:b.description,attendeeCount:b.attendeeCount,date:b.date,startTime:b.startTime,endTime:b.endTime,status:b.status,cancellationReason:b.cancellationReason}}
+  var BOOKINGS=[
+    {id:uid(),ownerId:ME.id,roomId:'r-emer',title:'Планування спринту',description:'Беклог і цілі на двотижневий спринт.',attendeeCount:6,date:'2030-11-05',startTime:'10:00',endTime:'11:00',status:'Confirmed',version:3,createdAt:'2030-11-01 09:12',cancellationReason:null,cancelledBy:null,audit:[]},
+    {id:uid(),ownerId:ME.id,roomId:'r-ruby',title:'Рев’ю дизайну',description:null,attendeeCount:3,date:'2030-11-07',startTime:'14:00',endTime:'14:30',status:'Confirmed',version:1,createdAt:'2030-11-02 16:40',cancellationReason:null,cancelledBy:null,audit:[]},
+    {id:uid(),ownerId:ME.id,roomId:'r-saph',title:'Квартальна зустріч команди',description:'Підсумки кварталу.',attendeeCount:10,date:'2030-11-04',startTime:'15:00',endTime:'16:00',status:'Cancelled',version:2,createdAt:'2030-10-28 11:00',cancellationReason:'Зустріч перенесено',cancelledBy:ME.id,audit:[]},
+    {id:uid(),ownerId:ME.id,roomId:'r-amber',title:'Онбординг новачка',description:null,attendeeCount:2,date:'2030-11-03',startTime:'09:30',endTime:'10:00',status:'Confirmed',version:1,createdAt:'2030-10-30 08:20',cancellationReason:null,cancelledBy:null,audit:[]},
+    // another owner's booking that keeps Смарагд busy at 10:00 on 05 (not visible in list, affects availability)
+    {id:uid(),ownerId:OTHER.id,roomId:'r-saph',title:'(чужа зустріч)',description:null,attendeeCount:5,date:'2030-11-05',startTime:'10:00',endTime:'11:30',status:'Confirmed',version:1,createdAt:'2030-11-01',cancellationReason:null,cancelledBy:null,audit:[]}
+  ];
+  // synth audit for the first booking (created -> edited title -> edited time)
+  (function(){
+    var b=BOOKINGS[0];
+    b.audit=[
+      {id:uid(),type:'Created',actorId:ME.id,at:'2030-11-01 09:12',ver:1,before:null,after:{title:'Планування',roomId:'r-emer',startTime:'09:30',endTime:'10:30',attendeeCount:5}},
+      {id:uid(),type:'Updated',actorId:ME.id,at:'2030-11-02 10:05',ver:2,before:{title:'Планування'},after:{title:'Планування спринту'}},
+      {id:uid(),type:'Updated',actorId:ME.id,at:'2030-11-03 14:20',ver:3,before:{startTime:'09:30',endTime:'10:30',attendeeCount:5},after:{startTime:'10:00',endTime:'11:00',attendeeCount:6}}
+    ];
+  })();
+
+  // ---- time helpers (office-local minute index) ----
+  function tmin(t){var p=t.split(':');return (+p[0])*60+(+p[1])}
+  function dnum(d){var p=d.split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/86400000}
+  function abs(d,t){return dnum(d)*1440+tmin(t)}
+  function nowAbs(){return abs(NOW.date,NOW.time)}
+  function dowOf(d){var p=d.split('-');return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()}
+  function fmtDate(d){var p=d.split('-');var jd=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return DOW[jd.getUTCDay()]+', '+(+p[2])+' '+MON[+p[1]-1]}
+  function overlaps(aS,aE,bS,bE){return aS<bE && bS<aE} // half-open [start,end)
+
+  // ---- state ----
+  var state={view:'list', page:1, pageSize:5,
+    filters:{from:'',to:'',room:'',status:'',q:'',sort:'startAt-asc'}};
+
+  function activeCount(excludeId){var n=0,na=nowAbs();BOOKINGS.forEach(function(b){
+    if(b.ownerId!==ME.id)return; if(b.id===excludeId)return;
+    if(b.status==='Confirmed' && abs(b.date,b.endTime)>na) n++; }); return n}
+
+  function isPast(b){return abs(b.date,b.endTime)<=nowAbs()}
+  function statusKind(b){ if(b.status==='Cancelled')return 'cancel'; if(isPast(b))return 'done'; return 'ok'; }
+  function statusLabel(b){ var k=statusKind(b); return k==='cancel'?'Скасовано':k==='done'?'Завершено':'Підтверджено'; }
+
+  // ========== LIST ==========
+  function applyFilters(){
+    var f=state.filters;
+    var rows=BOOKINGS.filter(function(b){return b.ownerId===ME.id});
+    if(f.from) rows=rows.filter(function(b){return dnum(b.date)>=dnum(f.from)});
+    if(f.to) rows=rows.filter(function(b){return dnum(b.date)<=dnum(f.to)});
+    if(f.room) rows=rows.filter(function(b){return b.roomId===f.room});
+    if(f.status) rows=rows.filter(function(b){return b.status===f.status});
+    if(f.q.trim()){var q=f.q.trim().toLowerCase(); rows=rows.filter(function(b){return b.title.toLowerCase().indexOf(q)>-1})}
+    var sp=f.sort.split('-'), key=sp[0], dir=sp[1];
+    rows.sort(function(a,b){
+      var av=key==='createdAt'?a.createdAt:abs(a.date,a.startTime);
+      var bv=key==='createdAt'?b.createdAt:abs(b.date,b.startTime);
+      if(av<bv)return dir==='asc'?-1:1; if(av>bv)return dir==='asc'?1:-1;
+      return a.id<b.id?-1:1; // stable tie-break by id
+    });
+    return rows;
+  }
+  function renderList(){
+    var rows=applyFilters(), total=rows.length;
+    var pages=Math.max(1,Math.ceil(total/state.pageSize));
+    if(state.page>pages)state.page=pages;
+    var start=(state.page-1)*state.pageSize;
+    var page=rows.slice(start,start+state.pageSize);
+    var box=$('#listBox'); box.innerHTML='';
+    $('#resLbl').textContent=total+(total===1?' бронювання':' бронювань');
+    if(total===0){
+      box.innerHTML='<div class="empty"><div class="big">🗓️</div><div><b>Нічого не знайдено</b></div><div>Спробуйте змінити фільтри або створіть нове бронювання.</div></div>';
+      $('#pager').hidden=true; return;
+    }
+    page.forEach(function(b){
+      var r=roomById(b.roomId), k=statusKind(b);
+      var el=document.createElement('button'); el.className='bcard';
+      el.innerHTML=
+        '<div class="when"><div class="t tnum">'+b.startTime+'</div><div class="d">'+fmtDate(b.date)+'</div></div>'+
+        '<div class="meat"><div class="ttl"></div>'+
+          '<div class="sub"><span class="roomchip"><span class="dot" style="background:'+r.color+'"></span>'+r.name+'</span> · '+b.startTime+'–'+b.endTime+' · '+b.attendeeCount+' ос.</div></div>'+
+        '<span class="pill '+k+'">'+statusLabel(b)+'</span>'+
+        '<span class="selarrow">›</span>';
+      el.querySelector('.ttl').textContent=b.title; // literal text, no HTML execution
+      el.onclick=function(){openDetail(b.id)};
+      box.appendChild(el);
+    });
+    $('#pager').hidden=false;
+    $('#pgLbl').textContent='Сторінка '+state.page+' з '+pages;
+    $('#prevPg').disabled=state.page<=1; $('#nextPg').disabled=state.page>=pages;
+  }
+
+  // ========== DETAIL ==========
+  function openDetail(id){
+    var b=BOOKINGS.filter(function(x){return x.id===id})[0]; if(!b)return;
+    var r=roomById(b.roomId), k=statusKind(b);
+    var editable=b.status==='Confirmed' && nowAbs()<=abs(b.date,b.startTime)-MINLEAD;
+    var cancelable=b.status==='Confirmed' && nowAbs()<abs(b.date,b.startTime);
+    var body=
+      '<div class="banner '+(k==='ok'?'ok':k==='cancel'?'info':'info')+'">'+
+        '<span class="pill '+k+'">'+statusLabel(b)+'</span>'+
+        (b.status==='Cancelled'&&b.cancellationReason?'<span>Причина: '+esc(b.cancellationReason)+'</span>':'')+'</div>'+
+      drow('Кімната','<span class="roomchip"><span class="dot" style="background:'+r.color+'"></span>'+r.name+' · '+r.capacity+' місць</span>')+
+      drow('Дата',fmtDate(b.date)+' '+b.date)+
+      drow('Час',b.startTime+'–'+b.endTime+' (офісний)')+
+      drow('Учасників',String(b.attendeeCount))+
+      drow('Опис',b.description?esc(b.description):'<span class="hint">—</span>')+
+      drow('Версія','<span class="mono">v'+b.version+'</span>');
+    var foot=
+      '<button class="btn ghost" data-close>Закрити</button>'+
+      '<button class="btn" id="dAudit">Історія</button>'+
+      '<button class="btn" id="dEdit"'+(editable?'':' disabled title="Редагування закрите за 30 хв до початку"')+'>Редагувати</button>'+
+      '<button class="btn danger" id="dCancel"'+(cancelable?'':' disabled title="Скасувати можна лише до початку зустрічі"')+'>Скасувати</button>';
+    openModal(b.title, body, foot);
+    $('#dAudit').onclick=function(){openAudit(b.id)};
+    if(editable)$('#dEdit').onclick=function(){openForm('edit',b.id)};
+    if(cancelable)$('#dCancel').onclick=function(){openCancel(b.id)};
+  }
+  function drow(k,v){return '<div class="drow"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'}
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+  // ========== AUDIT ==========
+  var FIELD_LBL={title:'Назва',roomId:'Кімната',startTime:'Початок',endTime:'Кінець',attendeeCount:'Учасників',description:'Опис'};
+  function fval(k,v){if(v==null)return '—'; if(k==='roomId'){var r=roomById(v);return r?r.name:v} return v}
+  function openAudit(id){
+    var b=BOOKINGS.filter(function(x){return x.id===id})[0]; if(!b)return;
+    var rows=b.audit.map(function(e){
+      var cls=e.type==='Created'?'c':e.type==='Updated'?'u':'x';
+      var letter=e.type==='Created'?'+':e.type==='Updated'?'~':'×';
+      var label=e.type==='Created'?'Створено':e.type==='Updated'?'Змінено':'Скасовано';
+      var diff='';
+      if(e.type==='Created'){
+        diff=Object.keys(e.after).map(function(k){return '<div>'+(FIELD_LBL[k]||k)+': <b>'+esc(String(fval(k,e.after[k])))+'</b></div>'}).join('');
+      }else if(e.type==='Updated'){
+        diff=Object.keys(e.after).map(function(k){return '<div>'+(FIELD_LBL[k]||k)+': <s>'+esc(String(fval(k,e.before[k])))+'</s> → <b>'+esc(String(fval(k,e.after[k])))+'</b></div>'}).join('');
+      }else{
+        diff='<div>Статус: <s>Підтверджено</s> → <b>Скасовано</b></div>'+(b.cancellationReason?'<div>Причина: <b>'+esc(b.cancellationReason)+'</b></div>':'');
+      }
+      return '<div class="aev"><div class="mark '+cls+'">'+letter+'</div><div class="atext">'+
+        '<div class="atop">'+label+' <span class="mono" style="color:var(--faint);font-size:11px">v'+e.ver+'</span></div>'+
+        '<div class="ameta">'+(e.actorId===ME.id?ME.name:'Інший користувач')+' · '+e.at+'</div>'+
+        '<div class="diff">'+diff+'</div></div></div>';
+    }).join('');
+    if(!rows)rows='<div class="hint">Подій ще немає.</div>';
+    openModal('Історія змін · '+b.title,'<div class="audit">'+rows+'</div>',
+      '<button class="btn ghost" data-close>Закрити</button><button class="btn" id="bk">‹ До бронювання</button>',true);
+    $('#bk').onclick=function(){openDetail(b.id)};
+  }
+
+  // ========== CREATE / EDIT FORM ==========
+  function activeRoomOptions(sel){
+    return ROOMS.filter(function(r){return r.isActive}).map(function(r){
+      return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+r.name+' · '+r.capacity+' місць</option>'}).join('');
+  }
+  function openForm(mode,id,prefill){
+    var b=mode==='edit'?BOOKINGS.filter(function(x){return x.id===id})[0]:null;
+    var pf=prefill||{};
+    var v={roomId:b?b.roomId:(pf.roomId||ROOMS.filter(function(r){return r.isActive})[0].id),
+           title:b?b.title:'',description:b?(b.description||''):'',
+           attendeeCount:b?b.attendeeCount:(pf.attendeeCount||2),
+           date:b?b.date:(pf.date||NOW.date),startTime:b?b.startTime:(pf.startTime||'10:00'),endTime:b?b.endTime:(pf.endTime||'11:00')};
+    var body=
+      '<div id="formBanner"></div>'+
+      '<div class="field" id="f-room"><label>Кімната</label><select id="iRoom">'+activeRoomOptions(v.roomId)+'</select><span class="hint" id="capHint"></span></div>'+
+      '<div class="field" id="f-title"><label>Назва зустрічі *</label><input id="iTitle" maxlength="140" value="'+esc(v.title)+'" placeholder="Напр. Планування спринту"><span class="emsg" hidden></span></div>'+
+      '<div class="field" id="f-desc"><label>Опис</label><textarea id="iDesc" rows="2" placeholder="Необов’язково">'+esc(v.description)+'</textarea></div>'+
+      '<div class="grid2">'+
+        '<div class="field" id="f-count"><label>Учасників *</label><input type="number" id="iCount" min="1" value="'+v.attendeeCount+'"><span class="emsg" hidden></span></div>'+
+        '<div class="field" id="f-date"><label>Дата *</label><input type="date" id="iDate" value="'+v.date+'"><span class="emsg" hidden></span></div>'+
+      '</div>'+
+      '<div class="grid2">'+
+        '<div class="field" id="f-start"><label>Початок *</label><input type="time" id="iStart" step="900" value="'+v.startTime+'"></div>'+
+        '<div class="field" id="f-end"><label>Кінець *</label><input type="time" id="iEnd" step="900" value="'+v.endTime+'"><span class="emsg" hidden></span></div>'+
+      '</div>'+
+      '<div class="hint">Офісний час (Europe/Warsaw) · Пн–Пт 09:00–18:00 · 30–240 хв · крок 15 хв'+(mode==='create'?' · до '+LIMIT+' активних броней':'')+'</div>';
+    var foot='<button class="btn ghost" data-close>Скасувати</button><button class="btn primary" id="saveBtn">'+(mode==='edit'?'Зберегти зміни':'Забронювати')+'</button>';
+    openModal(mode==='edit'?'Редагувати бронювання':'Нове бронювання',body,foot,true);
+
+    function refreshCap(){var r=roomById($('#iRoom').value);$('#capHint').textContent='Місткість: '+r.capacity+' осіб';}
+    $('#iRoom').onchange=refreshCap; refreshCap();
+    $('#saveBtn').onclick=function(){submitForm(mode,id)};
+  }
+  function setErr(fid,msg){var f=$('#'+fid);if(!f)return;var e=f.querySelector('.emsg');if(msg){f.classList.add('err');if(e){e.textContent=msg;e.hidden=false}}else{f.classList.remove('err');if(e)e.hidden=true}}
+  function submitForm(mode,id){
+    ['f-title','f-count','f-date','f-end'].forEach(function(x){setErr(x,'')});
+    $('#formBanner').innerHTML='';
+    var roomId=$('#iRoom').value, r=roomById(roomId);
+    var title=$('#iTitle').value.trim();
+    var desc=$('#iDesc').value.trim();
+    var count=parseInt($('#iCount').value,10);
+    var date=$('#iDate').value, s=$('#iStart').value, e=$('#iEnd').value;
+    var ok=true;
+    // title 1..100
+    if(!title){setErr('f-title','Вкажіть назву зустрічі');ok=false}
+    else if([].concat(Array.from(title)).length>100){setErr('f-title','Не більше 100 символів');ok=false}
+    // attendees
+    if(!(count>=1)){setErr('f-count','Мінімум 1 учасник');ok=false}
+    else if(count>r.capacity){setErr('f-count','Перевищує місткість кімнати ('+r.capacity+')');ok=false}
+    // date/time present
+    if(!date||!s||!e){if(!date)setErr('f-date','Вкажіть дату');if(!e)setErr('f-end','Вкажіть час');ok=false}
+    if(ok){
+      var aS=abs(date,s), aE=abs(date,e), dur=tmin(e)-tmin(s);
+      // 15-min step
+      if(tmin(s)%STEP||tmin(e)%STEP){setErr('f-end','Час має бути кратним 15 хвилинам');ok=false}
+      else if(aE<=aS){setErr('f-end','Кінець має бути пізніше за початок');ok=false}
+      else if(dur<DUR_MIN||dur>DUR_MAX){setErr('f-end','Тривалість 30–240 хв (зараз '+dur+')');ok=false}
+      else{
+        var wd=dowOf(date);
+        if(wd===0||wd===6){setErr('f-date','Лише робочі дні (Пн–Пт)');ok=false}
+        else if(tmin(s)<540||tmin(e)>1080){setErr('f-end','Робочі години 09:00–18:00');ok=false}
+        else{
+          // booking window
+          if(aS<nowAbs()+MINLEAD){setErr('f-end','Бронювати можна щонайменше за 30 хв');ok=false}
+          else if(dnum(date)>dnum(NOW.date)+HORIZON){setErr('f-date','Не далі ніж на 30 днів наперед');ok=false}
+          else{
+            // overlap vs confirmed in same room
+            var clash=BOOKINGS.some(function(bb){return bb.status==='Confirmed'&&bb.roomId===roomId&&bb.id!==id&&overlaps(aS,aE,abs(bb.date,bb.startTime),abs(bb.date,bb.endTime))});
+            if(clash){banner('formBanner','bad','Кімната зайнята на цей інтервал — оберіть інший час або кімнату.');ok=false}
+            else if(mode==='create'&&activeCount()>=LIMIT){banner('formBanner','bad','Досягнуто ліміту '+LIMIT+' активних броней. Скасуйте одну, щоб створити нову.');ok=false}
+          }
+        }
+      }
+    }
+    if(!ok)return;
+    if(mode==='edit'){
+      var b=BOOKINGS.filter(function(x){return x.id===id})[0];
+      var before={}; var after={}; var changed=false;
+      [['title',title],['roomId',roomId],['startTime',s],['endTime',e],['attendeeCount',count],['description',desc||null]].forEach(function(p){
+        var cur=b[p[0]]; if(cur!==p[1]){before[p[0]]=cur;after[p[0]]=p[1];changed=true}
+      });
+      b.title=title;b.roomId=roomId;b.startTime=s;b.endTime=e;b.attendeeCount=count;b.description=desc||null;b.date=date;
+      if(changed){b.version++;b.audit.push({id:uid(),type:'Updated',actorId:ME.id,at:NOW.date+' '+NOW.time,ver:b.version,before:before,after:after});}
+      closeModal(); toast(changed?'Зміни збережено · v'+b.version:'Без змін'); renderList(); openDetail(b.id);
+    }else{
+      var nb={id:uid(),ownerId:ME.id,roomId:roomId,title:title,description:desc||null,attendeeCount:count,date:date,startTime:s,endTime:e,status:'Confirmed',version:1,createdAt:NOW.date+' '+NOW.time,cancellationReason:null,cancelledBy:null,audit:[]};
+      nb.audit.push({id:uid(),type:'Created',actorId:ME.id,at:nb.createdAt,ver:1,before:null,after:{title:title,roomId:roomId,startTime:s,endTime:e,attendeeCount:count}});
+      BOOKINGS.push(nb);
+      closeModal(); toast('Бронювання створено ✓'); state.view='list'; setView('list'); state.page=1; renderList();
+    }
+  }
+  function banner(root,cls,msg){$('#'+root).innerHTML='<div class="banner '+cls+'">'+msg+'</div>'}
+
+  // ========== CANCEL ==========
+  function openCancel(id){
+    var b=BOOKINGS.filter(function(x){return x.id===id})[0]; if(!b)return; var r=roomById(b.roomId);
+    var body=
+      '<div class="banner info">Скасування звільнить кімнату для інших і зменшить кількість ваших активних броней.</div>'+
+      drow('Кімната',r.name)+drow('Зустріч',esc(b.title))+drow('Час',fmtDate(b.date)+', '+b.startTime+'–'+b.endTime)+
+      '<div class="field" id="f-reason"><label>Причина (необов’язково)</label><textarea id="iReason" rows="2" maxlength="300" placeholder="Напр. Зустріч перенесено"></textarea><span class="emsg" hidden></span></div>';
+    openModal('Скасувати бронювання?',body,
+      '<button class="btn ghost" data-close>Ні, залишити</button><button class="btn danger" id="doCancel">Так, скасувати</button>',true);
+    $('#doCancel').onclick=function(){
+      var reason=$('#iReason').value.trim();
+      if([].concat(Array.from(reason)).length>250){setErr('f-reason','Не більше 250 символів');return}
+      b.status='Cancelled'; b.cancellationReason=reason||null; b.cancelledBy=ME.id; b.version++;
+      b.audit.push({id:uid(),type:'Cancelled',actorId:ME.id,at:NOW.date+' '+NOW.time,ver:b.version,before:{status:'Confirmed'},after:{status:'Cancelled'}});
+      closeModal(); toast('Бронювання скасовано'); renderList(); openDetail(b.id);
+    };
+  }
+
+  // ========== AVAILABILITY ==========
+  function runSearch(){
+    var date=$('#aDate').value, s=$('#aStart').value, e=$('#aEnd').value, count=parseInt($('#aCount').value,10);
+    var box=$('#aResult');
+    if(!date||!s||!e||!(count>=1)){box.innerHTML='<div class="empty">Заповніть усі поля пошуку.</div>';return}
+    var aS=abs(date,s),aE=abs(date,e),dur=tmin(e)-tmin(s),wd=dowOf(date);
+    var err=null;
+    if(tmin(s)%STEP||tmin(e)%STEP)err='Час має бути кратним 15 хвилинам.';
+    else if(aE<=aS)err='Кінець має бути пізніше за початок.';
+    else if(dur<DUR_MIN||dur>DUR_MAX)err='Тривалість має бути 30–240 хвилин.';
+    else if(wd===0||wd===6)err='Доступні лише робочі дні (Пн–Пт).';
+    else if(tmin(s)<540||tmin(e)>1080)err='Робочі години 09:00–18:00.';
+    else if(aS<nowAbs()+MINLEAD)err='Інтервал має починатися щонайменше за 30 хв від поточного часу.';
+    else if(dnum(date)>dnum(NOW.date)+HORIZON)err='Можна шукати не далі ніж на 30 днів наперед.';
+    if(err){box.innerHTML='<div class="banner bad" style="margin-top:4px">'+err+'</div>';return}
+    var free=ROOMS.filter(function(r){return r.isActive && r.capacity>=count})
+      .filter(function(r){return !BOOKINGS.some(function(b){return b.status==='Confirmed'&&b.roomId===r.id&&overlaps(aS,aE,abs(b.date,b.startTime),abs(b.date,b.endTime))})})
+      .sort(function(a,b){return a.capacity-b.capacity || (a.id<b.id?-1:1)});
+    if(!free.length){box.innerHTML='<div class="empty"><div class="big">🚪</div><div><b>Немає вільних кімнат</b></div><div>На '+fmtDate(date)+', '+s+'–'+e+' для '+count+' осіб усе зайнято.</div></div>';return}
+    box.innerHTML='<div class="eyebrow" style="margin:4px 0 10px">Вільно на '+fmtDate(date)+', '+s+'–'+e+' · '+count+' ос.</div><div class="rooms" id="roomsGrid"></div>';
+    var grid=$('#roomsGrid');
+    free.forEach(function(r){
+      var c=document.createElement('div');c.className='rcard';
+      c.innerHTML='<div class="rname"><span class="dot" style="background:'+r.color+'"></span>'+r.name+'</div>'+
+        '<div class="cap">Місткість: <b>'+r.capacity+'</b> осіб</div>'+
+        '<button class="btn primary sm" style="margin-top:auto">Забронювати</button>';
+      c.querySelector('button').onclick=function(){openForm('create',null,{roomId:r.id,date:date,startTime:s,endTime:e,attendeeCount:count})};
+      grid.appendChild(c);
+    });
+  }
+
+  // ========== modal plumbing ==========
+  function openModal(title,body,foot,wide){
+    $('#modalRoot').innerHTML='<div class="backdrop"><div class="modal'+(wide?' wide':'')+'" role="dialog" aria-modal="true">'+
+      '<div class="mhead"><h2></h2><button class="iconbtn" data-close>✕</button></div>'+
+      '<div class="mbody">'+body+'</div><div class="mfoot">'+foot+'</div></div></div>';
+    $('#modalRoot .mhead h2').textContent=title;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){b.onclick=closeModal});
+    $('.backdrop').onclick=function(ev){if(ev.target===ev.currentTarget)closeModal()};
+  }
+  function closeModal(){$('#modalRoot').innerHTML=''}
+  function toast(msg){$('#toastRoot').innerHTML='<div class="toast">'+msg+'</div>';setTimeout(function(){$('#toastRoot').innerHTML=''},2200)}
+
+  // ========== view switch ==========
+  function setView(v){
+    state.view=v;
+    $('#view-list').hidden=v!=='list'; $('#view-search').hidden=v!=='search';
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){b.setAttribute('aria-selected',b.dataset.view===v)});
+  }
+
+  // ========== wire up ==========
+  function init(){
+    $('#nowLbl').textContent=fmtDate(NOW.date)+' '+NOW.time;
+    var rs=$('#fRoom'); rs.innerHTML='<option value="">Усі кімнати</option>'+ROOMS.map(function(r){return '<option value="'+r.id+'">'+r.name+'</option>'}).join('');
+    $('#aDate').value=NOW.date;
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){b.onclick=function(){setView(b.dataset.view)}});
+    $('#newBtn').onclick=function(){openForm('create')};
+    $('#aSearch').onclick=runSearch;
+    // filters
+    function fh(id,key){$('#'+id).oninput=function(){state.filters[key]=$('#'+id).value;state.page=1;renderList()}}
+    fh('fFrom','from');fh('fTo','to');fh('fQ','q');
+    $('#fRoom').onchange=function(){state.filters.room=this.value;state.page=1;renderList()};
+    $('#fStatus').onchange=function(){state.filters.status=this.value;state.page=1;renderList()};
+    $('#fSort').onchange=function(){state.filters.sort=this.value;state.page=1;renderList()};
+    $('#resetBtn').onclick=function(){state.filters={from:'',to:'',room:'',status:'',q:'',sort:'startAt-asc'};state.page=1;
+      $('#fFrom').value='';$('#fTo').value='';$('#fRoom').value='';$('#fStatus').value='';$('#fQ').value='';$('#fSort').value='startAt-asc';renderList()};
+    $('#prevPg').onclick=function(){if(state.page>1){state.page--;renderList()}};
+    $('#nextPg').onclick=function(){state.page++;renderList()};
+    // theme
+    $('#themeBtn').onclick=function(){
+      var cur=document.documentElement.getAttribute('data-theme');
+      var dark=cur? cur==='dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+      document.documentElement.setAttribute('data-theme',dark?'light':'dark');
+    };
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
+    renderList(); runSearch();
+  }
+  init();
+})();
+</script>
