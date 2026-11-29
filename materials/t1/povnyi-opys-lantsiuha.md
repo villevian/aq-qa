@@ -22,7 +22,7 @@
 
 ## 2. Ланцюг одним поглядом
 
-11 скілів: 10 у послідовному ланцюгу і `final-report`, який людина викликає окремо. Кожен скіл стартує від свого входу: артефакту з папки задачі, ключа Jira (для `jira-task-context`) або посилання на код (PR, бранча чи коміт — для `pr-summary` і `code-verify`).
+11 скілів: 10 у послідовному ланцюгу і `final-report`, який людина викликає окремо. Кожен скіл стартує від свого входу: артефакту з папки задачі, ключа Jira (для `jira-task-context`) або посилання на код (PR, бранча чи коміт — для `pr-summary` і `code-review`).
 
 | # | Скіл | Одна дія | Вхід → Вихід |
 |---|---|---|---|
@@ -31,15 +31,15 @@
 | 3 | `qa-checklist` | Розкласти вимоги на атомарні перевірки `REQ-N.M` | `requirements` → `checklist.md` |
 | 4 | `qa-test-cases` | Тест-кейси `TC-REQ-…`, структурні пункти, surface-теги | `checklist` → `test-cases.md` |
 | 5 | `pr-summary` | Карта змінених файлів PR | PR / бранча / коміт → `pr-summary.md` |
-| 6 | `code-verify` | Перевірити кожен пункт по коду, статус з доказом | `test-cases` (+ `pr-summary`) + код → `code-verify.md` |
-| 7 | `backend-testing` | Runtime `[API]`/`[DB]`/`[Payment]`/`[Logs]` | `test-cases` + `code-verify` → `backend-testing.md` |
-| 8 | `web-testing` | Runtime `[UI]` + мережеві `NEED BROWSER` | `test-cases` + `code-verify` (+ опц. `backend-testing`) → `web-testing.md` |
-| 9 | `defect-analysis` | Класифікувати заявлені дефекти (шар / природа / root cause), `D-N` | `code-verify` + `test-cases` (+ опц. `backend-testing`, `web-testing`) → `defect-analysis.md` |
+| 6 | `code-review` | Перевірити кожен пункт по коду, статус з доказом | `test-cases` (+ `pr-summary`) + код → `code-review.md` |
+| 7 | `backend-testing` | Runtime `[API]`/`[DB]`/`[Payment]`/`[Logs]` | `test-cases` + `code-review` → `backend-testing.md` |
+| 8 | `web-testing` | Runtime `[UI]` + мережеві `NEED BROWSER` | `test-cases` + `code-review` (+ опц. `backend-testing`) → `web-testing.md` |
+| 9 | `defect-analysis` | Класифікувати заявлені дефекти (шар / природа / root cause), `D-N` | `code-review` + `test-cases` (+ опц. `backend-testing`, `web-testing`) → `defect-analysis.md` |
 | 10 | `coverage-critic` | Аудит якості роботи агента по кожній вимозі | усі артефакти + первинні джерела (Jira, вкладення, відповіді, код) → `coverage-critic.md` |
-| — | `final-report` | Підсумок стану задачі з готових артефактів, без нових перевірок | `requirements`, `checklist`, `test-cases`, `code-verify` (обов'язкові) + `backend-testing`, `web-testing`, `defect-analysis` (опційні) → `final-report.md` |
+| — | `final-report` | Підсумок стану задачі з готових артефактів, без нових перевірок | `requirements`, `checklist`, `test-cases`, `code-review` (обов'язкові) + `backend-testing`, `web-testing`, `defect-analysis` (опційні) → `final-report.md` |
 
 ```
-jira-task-context → requirements-grooming → qa-checklist → qa-test-cases → pr-summary → code-verify
+jira-task-context → requirements-grooming → qa-checklist → qa-test-cases → pr-summary → code-review
                                                                                           │ (тільки тригер RUNTIME, за surface-тегом)
                                                               ┌───────────────────────────┤
                                                               ▼                           ▼
@@ -48,11 +48,11 @@ jira-task-context → requirements-grooming → qa-checklist → qa-test-cases �
                                                                             ▼
                                                               defect-analysis → coverage-critic
 
-final-report — окремо, будь-коли після code-verify; розділ «Аналіз дефектів» з'являється, якщо defect-analysis вже є.
+final-report — окремо, будь-коли після code-review; розділ «Аналіз дефектів» з'являється, якщо defect-analysis вже є.
 ```
 
 - Порядок `backend → web` важливий: web віднімає зі свого scope те, що бек закрив, і забирає передані беком `NEED BROWSER`.
-- `pr-summary` не читає артефактів задачі — йому достатньо PR / бранчі / коміту і наявної папки задачі; `code-verify` використовує його як навігаційну карту, але не вимагає.
+- `pr-summary` не читає артефактів задачі — йому достатньо PR / бранчі / коміту і наявної папки задачі; `code-review` використовує його як навігаційну карту, але не вимагає.
 - `final-report` поза послідовністю — не плутати з `coverage-critic`: final-report про стан задачі (що зроблено, які баги), критик — про якість роботи агента. Критик не залежить від final-report і звіряється з сирими артефактами.
 
 ---
@@ -63,11 +63,11 @@ final-report — окремо, будь-коли після code-verify; роз�
 
 1. `REQ-ID` — золота нитка (простежуваність). `requirements-grooming` присвоює `REQ-N` один раз, після узгодження фінального списку, і далі ID ніколи не змінюється й не перенумеровується. `qa-checklist` додає перевірки як `REQ-N.M` (`REQ-5` → `REQ-5.1`, `REQ-5.1` → `REQ-5.1.1`). `qa-test-cases` створює тест-кейси як `TC-REQ-N.M.K`: TC успадковує повний ID батьківського пункту, а лічильник `K` — порядковий номер TC всередині цього пункту. Структурний пункт зберігає свій ID пункту без `TC-` і без `.K`. Видалена на грумінгу вимога ID не отримує. `defect-analysis` присвоює унікальним дефектам `D-N`. Решта скілів ID переносять дослівно — не перенумеровують і не вигадують.
 
-2. Surface-тег — маршрут (`[UI]`/`[API]`/`[DB]`/`[Payment]`/`[Logs]`). Позначає, де спостерігається результат перевірки (не де живе баг, не статус). Ставить лише `qa-test-cases`, рівно один на пункт; усі далі копіюють його дослівно. Тег детерміновано вирішує, який runtime-скіл візьме аспект: `[UI]` → web, `[API]`/`[DB]`/`[Payment]`/`[Logs]` → backend. Винятки: (а) cross-surface підпункт, покритий TC на іншій поверхні, отримує власний тег у маркері `Додатково покриває: <ID> [тег]`; (б) `NEED BROWSER` — backend передає аспект web, а початковий тег зберігається в доказах. Відсутній або пошкоджений тег ніхто не вгадує: це `Blocker` у code-verify і `BLOCKED` у runtime.
+2. Surface-тег — маршрут (`[UI]`/`[API]`/`[DB]`/`[Payment]`/`[Logs]`). Позначає, де спостерігається результат перевірки (не де живе баг, не статус). Ставить лише `qa-test-cases`, рівно один на пункт; усі далі копіюють його дослівно. Тег детерміновано вирішує, який runtime-скіл візьме аспект: `[UI]` → web, `[API]`/`[DB]`/`[Payment]`/`[Logs]` → backend. Винятки: (а) cross-surface підпункт, покритий TC на іншій поверхні, отримує власний тег у маркері `Додатково покриває: <ID> [тег]`; (б) `NEED BROWSER` — backend передає аспект web, а початковий тег зберігається в доказах. Відсутній або пошкоджений тег ніхто не вгадує: це `Blocker` у code-review і `BLOCKED` у runtime.
 
-3. Статус + тригер `RUNTIME` — передача вердикту з коду в runtime. `code-verify` ставить `PASS`/`FAIL`/`RUNTIME`/`N/A`/`Blocker`. `FAIL` і `N/A` завжди несуть тригер (`FAIL + RUNTIME`, `N/A + RUNTIME`); голий `FAIL` або `N/A` у code-verify є помилкою. У runtime йде тільки те, що несе тригер `RUNTIME`; `PASS` закрито на коді, `Blocker` лишається людині. Runtime перетворює тригер на свій вердикт (`FAIL CONFIRMED`/`FAIL REJECTED`, `N/A CONFIRMED`/`N/A REJECTED`, `BLOCKED`). У кожного скіла свій словник статусів — їх не змішують, кожен ставить свій за своїм доказом.
+3. Статус + тригер `RUNTIME` — передача вердикту з коду в runtime. `code-review` ставить `PASS`/`FAIL`/`RUNTIME`/`N/A`/`Blocker`. `FAIL` і `N/A` завжди несуть тригер (`FAIL + RUNTIME`, `N/A + RUNTIME`); голий `FAIL` або `N/A` у code-review є помилкою. У runtime йде тільки те, що несе тригер `RUNTIME`; `PASS` закрито на коді, `Blocker` лишається людині. Runtime перетворює тригер на свій вердикт (`FAIL CONFIRMED`/`FAIL REJECTED`, `N/A CONFIRMED`/`N/A REJECTED`, `BLOCKED`). У кожного скіла свій словник статусів — їх не змішують, кожен ставить свій за своїм доказом.
 
-4. `⚠ неузгоджено` — неузгоджена вимога. Якщо знахідку грумінгу не узгодили з користувачем, вимога лишається в списку з цим маркером, і кожен скіл переносить його дослівно — до чеклісту, тест-кейсів, code-verify і далі до дефектів. Маркер не є перевіркою — лише сигналізує критику й людині читати висновки з застереженням.
+4. `⚠ неузгоджено` — неузгоджена вимога. Якщо знахідку грумінгу не узгодили з користувачем, вимога лишається в списку з цим маркером, і кожен скіл переносить його дослівно — до чеклісту, тест-кейсів, code-review і далі до дефектів. Маркер не є перевіркою — лише сигналізує критику й людині читати висновки з застереженням.
 
 ---
 
@@ -100,7 +100,7 @@ final-report — окремо, будь-коли після code-verify; роз�
 
 - Багато `RUNTIME` — не лінь: це легітимний статус для оракула, що проявляється лише при виконанні. Погано — `RUNTIME` без спроби дошукати по коду.
 - `N/A` = «коду для вимоги в PR немає» (доведене), але ще перевіряється в runtime. `N/A CONFIRMED` іде в `final-report` як сигнал; `N/A REJECTED` = реалізація все ж є → не дефект продукту, лишається рядком.
-- `Blocker` (code-verify) ≠ `BLOCKED` (runtime). `Blocker` — код або необхідний вхідний артефакт недоступний, або пункт без валідного surface-тега; у runtime не йде і повертається людині. `BLOCKED` — «перевірка не виконалась», лишається людині; якщо він походить від `FAIL + RUNTIME`, `defect-analysis` розглядає його як заявлений дефект із власним вердиктом. Жодне з них не є «провалом» продукту.
+- `Blocker` (code-review) ≠ `BLOCKED` (runtime). `Blocker` — код або необхідний вхідний артефакт недоступний, або пункт без валідного surface-тега; у runtime не йде і повертається людині. `BLOCKED` — «перевірка не виконалась», лишається людині; якщо він походить від `FAIL + RUNTIME`, `defect-analysis` розглядає його як заявлений дефект із власним вердиктом. Жодне з них не є «провалом» продукту.
 - Структурні пункти без тест-кейсу — норма (для присутності/типу/лейбла сценарій зайвий).
 - Один data-driven TC з таблицею краще за купу однакових кейсів на кожну партицію.
 - Cross-surface підпункт з відмінним статусом отримує власну картку знахідки — не можна сховати його в статусі TC-носія.
